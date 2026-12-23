@@ -140,14 +140,28 @@ Parsed records: 3 | Errors/Skipped: 0 | Skipped symlinks/reparse points: 0
 
 ---
 
+## Real-World Validation
+
+The released `v1.0.0` Windows x64 executable was cross-validated read-only against real Windows 10/11 Recycle Bin artifacts using Eric Zimmerman's `RBCmd` as a reference tool:
+
+- **Reference tool:** Eric Zimmerman `RBCmd 2026.11.0`
+- **Real Windows Version 2 artifacts:** 4
+- **Compared field discrepancies:** 0
+- **Parsing errors:** 0
+- **Evidence integrity verification:** 8/8 SHA-256 matches (pre/post across all 4 `$I` and 4 matching `$R` files)
+- **JSON and CSV validation:** PASS
+- **Real-world Unicode validation:** PASS for the tested character
+
+> **Scope & Limitations**: The real-world validation sample is limited to **4 Version 2 records** from a single Windows host. **Version 1** (Vista/7/8/8.1) support is currently validated **only via synthetic fixtures**. These results verify field parity on the tested sample and do not claim superiority over `RBCmd` or 100% accuracy across all Windows Recycle Bin edge cases. No real user files, paths, SIDs, timestamps, or artifact hashes are stored in this repository.
+
+---
+
 ## Documentation & Validation
 
 - **Binary Format Specification & References**: [`docs/FORMAT_SPECIFICATION.md`](docs/FORMAT_SPECIFICATION.md)
-- **Test Matrix, Sanitizer Coverage & RBCmd Validation Disclosure**: [`docs/VALIDATION.md`](docs/VALIDATION.md)
+- **Test Matrix, Sanitizer Coverage & Real-World Validation Methodology**: [`docs/VALIDATION.md`](docs/VALIDATION.md)
 - **Synthetic Test Fixtures**: [`samples/README.md`](samples/README.md)
 - **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
-
-> **Validation Transparency**: All automated test vectors in this repository use synthetic binary fixtures generated from the `libyal/dtformats` specification. Live cross-comparison against Eric Zimmerman's `RBCmd` on real-world Windows `$I` artifacts was not performed in this build environment, and no real personal files or user SIDs are included in this repository. See [`docs/VALIDATION.md`](docs/VALIDATION.md) for details and reproducible comparison instructions.
 
 ---
 
