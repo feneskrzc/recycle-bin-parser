@@ -1,0 +1,29 @@
+# Build directories
+build/
+build-*/
+out/
+cmake-build-*/
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+
+# Temporary test outputs and reports
+rbp_test_sandbox/
+report.json
+report.csv
+*.tmp
+
+# IDE / OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

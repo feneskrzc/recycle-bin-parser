@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Build Linux x64 Binary
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure and build (Release)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+
+      - name: Package and smoke-test Linux x64 binary
+        run: |
+          mkdir -p dist
+          cp build/recycle-bin-parser dist/recycle-bin-parser-linux-x64
+          chmod +x dist/recycle-bin-parser-linux-x64
+          ./dist/recycle-bin-parser-linux-x64 --version
+          ./dist/recycle-bin-parser-linux-x64 --help
+          ./dist/recycle-bin-parser-linux-x64 --file samples/sample.bin
+          ./dist/recycle-bin-parser-linux-x64 --directory samples --recursive --format json --output /tmp/rel_linux.json
+          ./dist/recycle-bin-parser-linux-x64 --directory samples --recursive --format csv --output /tmp/rel_linux.csv
+          python3 -c "import json, csv; d=json.load(open('/tmp/rel_linux.json')); assert len(d['records'])==3; r=list(csv.DictReader(open('/tmp/rel_linux.csv'))); assert len(r)==3; print('Linux release smoke test passed.')"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: recycle-bin-parser-linux-x64
+          path: dist/recycle-bin-parser-linux-x64
+
+  build-windows:
+    name: Build Windows x64 Binary
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure and build (Release, static CRT)
+        shell: pwsh
+        run: |
+          cmake -S . -B build -DRBP_STATIC_RUNTIME=ON
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package and smoke-test Windows x64 binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/Release/recycle-bin-parser.exe dist/recycle-bin-parser-windows-x64.exe
+          & dist/recycle-bin-parser-windows-x64.exe --version
+          & dist/recycle-bin-parser-windows-x64.exe --help
+          & dist/recycle-bin-parser-windows-x64.exe --file samples/sample.bin
+          & dist/recycle-bin-parser-windows-x64.exe --directory samples --recursive --format json --output "$env:RUNNER_TEMP/rel_win.json"
+          & dist/recycle-bin-parser-windows-x64.exe --directory samples --recursive --format csv --output "$env:RUNNER_TEMP/rel_win.csv"
+          python -c "import json, csv, os; d=json.load(open(os.environ['RUNNER_TEMP']+'/rel_win.json', encoding='utf-8')); assert len(d['records'])==3; r=list(csv.DictReader(open(os.environ['RUNNER_TEMP']+'/rel_win.csv', encoding='utf-8'))); assert len(r)==3; print('Windows release smoke test passed.')"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: recycle-bin-parser-windows-x64
+          path: dist/recycle-bin-parser-windows-x64.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [ build-linux, build-windows ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum recycle-bin-parser-linux-x64 recycle-bin-parser-windows-x64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "${TAG}" \
+            release-assets/recycle-bin-parser-windows-x64.exe \
+            release-assets/recycle-bin-parser-linux-x64 \
+            release-assets/SHA256SUMS.txt \
+            --title "recycle-bin-parser ${TAG}" \
+            --notes-file CHANGELOG.md \
+            --verify-tag
